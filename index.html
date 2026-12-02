@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RA Bill Audit · Abstract Comparator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside>
+        <div class="brand">RA Bill Audit<small>Abstract Comparator</small></div>
+        <nav class="nav" id="sideNav">
+            <button data-v="upload" class="on">&#128194;&nbsp; New analysis</button>
+            <div class="sep"></div>
+            <button data-v="overview" disabled>&#128202;&nbsp; Overview</button>
+            <button data-v="compare" disabled>&#128203;&nbsp; Comparison table</button>
+            <button data-v="boq" disabled>&#128208;&nbsp; BOQ vs Cumulative</button>
+            <button data-v="disc" disabled>&#9888;&nbsp; Discrepancies <span class="count" id="cDisc">0</span></button>
+            <button data-v="report" disabled>&#128196;&nbsp; Report</button>
+            <button data-v="settings">&#9881;&nbsp; Settings</button>
+        </nav>
+        <nav class="nav" id="caNav">
+            <button class="ca-group" id="caGroup" type="button">&#128209;&nbsp; Contract Analysis <span class="caret">&#9662;</span></button>
+            <div class="ca-sub" id="caSub">
+                <button data-ca="upload">&#11014;&nbsp; Upload &amp; analyze</button>
+                <button data-ca="dash" disabled>&#128202;&nbsp; Dashboard</button>
+                <button data-ca="terms" disabled>&#128203;&nbsp; Contract terms</button>
+                <button data-ca="explain" disabled>&#128216;&nbsp; Terms explained</button>
+                <button data-ca="validate">&#9989;&nbsp; Validate RA bill</button>
+                <button data-ca="clauses" disabled>&#128214;&nbsp; Key clauses</button>
+                <button data-ca="agreement">&#128209;&nbsp; Saved agreements <span class="count" id="agSide">0</span></button>
+            </div>
+        </nav>
+    </aside>
+
+    <main>
+        <!-- ===== TOP BAR ===== -->
+        <div class="top">
+            <div>
+                <h1 id="pageTitle">New analysis</h1>
+                <div class="sub" id="pageSub">Upload WO/AO and RA bill (Excel or PDF) to begin</div>
+            </div>
+            <div class="top-actions">
+                <span class="pill" id="headerStatus"><span class="dot inactive"></span> Awaiting files</span>
+                <button class="pill" id="valPill" type="button" style="border:0;cursor:pointer;background:#fef3c7;color:#92400e">&#128209; Agreement: not validated</button> <button class="btn-report" id="reportBtn" disabled>🖨 Generate Report</button>
+            </div>
+        </div>
+
+        <div class="content">
+
+            <!-- ===== UPLOAD ===== -->
+            <section class="view on" id="v-upload">
+                <div class="hero">
+                    <h2>RA bill audit</h2>
+                    <p>Upload the Work Order / Amendment and the current RA bill (Excel or PDF). The system compares quantity, rate and amount and lists the discrepancies.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-h"><h2>Upload documents</h2><span class="muted">Excel (.xlsx / .xls) &amp; PDF</span></div>
+                    <div class="card-b">
+                        <div class="uploads" id="uploadGrid">
+                            <div class="drop" id="woBox">
+                                <div class="ic">1</div>
+                                <b>Work Order / Amendment<span class="req">*</span></b>
+                                <div class="card-hint">Click or drop Excel / PDF abstract</div>
+                                <div class="card-status" id="woStatus"><span class="status-icon">⏳</span> No file</div>
+                                <input type="file" id="woInput" accept=".xlsx,.xls,.pdf" />
+                            </div>
+                            <div class="drop" id="raBox">
+                                <div class="ic">2</div>
+                                <b>Current RA bill<span class="req">*</span></b>
+                                <div class="card-hint">Click or drop Excel / PDF bill</div>
+                                <div class="card-status" id="raStatus"><span class="status-icon">⏳</span> No file</div>
+                                <input type="file" id="raInput" accept=".xlsx,.xls,.pdf" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="card">
+                    <div class="card-h"><h2>Bill details</h2><span class="muted">Used in report &amp; summaries (optional)</span></div>
+                    <div class="card-b">
+                        <div class="fields">
+                            <div class="field"><small>Project</small><input type="text" id="mProject" placeholder="e.g. Construction of XYZ Road" /></div>
+                            <div class="field"><small>Contractor</small><input type="text" id="mContractor" placeholder="Contractor / Agency" /></div>
+                            <div class="field"><small>RA Bill No.</small><input type="text" id="mRaNo" placeholder="e.g. RA-3" /></div>
+                            <div class="field"><small>Bill Date</small><input type="date" id="mDate" /></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== OVERVIEW ===== -->
+            <section class="view" id="v-overview">
+                <div class="empty-state" id="emptyState">
+                    <div class="icon">📂</div>
+                    <h3>Ready to reconcile</h3>
+                    <p>Upload the WO/AO and Current RA bill to begin.</p>
+                </div>
+
+                <div class="compliance-panel hidden" id="compliancePanel">
+                    <div class="cp-head">
+                        <h2>Reconciliation health</h2>
+                        <span class="cp-score" id="cpScore">0% clean</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-seg ok" id="meterOk" style="width:0%"></div>
+                        <div class="meter-seg warn" id="meterWarn" style="width:0%"></div>
+                        <div class="meter-seg err" id="meterErr" style="width:0%"></div>
+                    </div>
+                    <div class="meter-legend">
+                        <span><i class="lg-dot" style="background:var(--success)"></i>OK — within tolerance</span>
+                        <span><i class="lg-dot" style="background:var(--warning)"></i>Warning — needs review</span>
+                        <span><i class="lg-dot" style="background:var(--danger)"></i>Error — exceeds sanction</span>
+                    </div>
+                </div>
+
+                <div class="settings-row hidden" id="settingsRow">
+                    <div class="s-item"><label for="tolWarn">Warn tolerance</label><input type="number" id="tolWarn" value="1" min="0" max="100" step="0.5" /><span class="muted">%</span></div>
+                    <div class="s-item"><label for="tolErr">Error tolerance</label><input type="number" id="tolErr" value="2" min="0" max="100" step="0.5" /><span class="muted">%</span></div>
+                    <span class="muted">Quantities/rates above these limits vs. the WO/AO are flagged.</span>
+                </div>
+
+                <div class="dashboard" id="dashboard">
+                    <div class="dash-card"><div class="d-label">Total items</div><div class="d-value" id="dTotal">0</div></div>
+                    <div class="dash-card success"><div class="d-label">OK</div><div class="d-value" id="dOk">0</div></div>
+                    <div class="dash-card danger"><div class="d-label">Qty exceed</div><div class="d-value" id="dQtyExceed">0</div><div class="muted" id="dQtyExceedSub"></div></div>
+                    <div class="dash-card warning"><div class="d-label">Rate exceed</div><div class="d-value" id="dRateExceed">0</div><div class="muted" id="dRateExceedSub"></div></div>
+                    <div class="dash-card danger"><div class="d-label">Amt exceed</div><div class="d-value" id="dAmtExceed">0</div><div class="muted" id="dAmtExceedSub"></div></div>
+                    <div class="dash-card warning"><div class="d-label">WO missing</div><div class="d-value" id="dWoMissing">0</div></div>
+                    <div class="dash-card diff"><div class="d-label">Total WO amount</div><div class="d-value" id="dWoAmt" style="font-size:18px">₹ 0</div></div>
+                    <div class="dash-card diff"><div class="d-label">RA billed amount (Cumm)</div><div class="d-value" id="dRaAmt" style="font-size:18px">₹ 0</div></div>
+                    <div class="dash-card diff"><div class="d-label">Remaining bill amount</div><div class="d-value" id="dRemAmt" style="font-size:18px">₹ 0</div><div class="muted">Total WO − RA billed</div></div>
+                </div>
+            </section>
+
+            <!-- ===== COMPARISON TABLE ===== -->
+            <section class="view" id="v-compare">
+                <div class="card">
+                    <div class="toolbar hidden" id="toolbar">
+                        <div class="search"><span class="ico">🔍</span><input type="search" id="searchInput" placeholder="Search SI or Description..." /></div>
+                        <button class="btn" id="resetBtn">↺ Reset</button>
+                        <button class="btn primary" id="exportBtn">⬇ Export CSV</button>
+                        <span class="count" id="rowCount">0 rows</span>
+                    </div>
+                    <div class="wrap hidden" id="tableWrap">
+                        <table id="comparisonTable">
+                            <thead id="tableHead"></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== BOQ vs CUMULATIVE ===== -->
+            <section class="view" id="v-boq">
+                <div class="card hidden" id="pctSection">
+                    <div class="card-h">
+                        <h2>BOQ vs Cumulative analysis</h2>
+                        <div class="btn-group">
+                            <button id="downloadPctPdfBtn" class="btn">⬇ PDF</button>
+                            <button id="downloadPctExcelBtn" class="btn">⬇ Excel</button>
+                            <button id="printPctFilteredBtn" class="btn">🖨 Print filtered</button>
+                        </div>
+                    </div>
+
+                    <div class="dashboard pct-kpis">
+                        <div class="dash-card"><div class="d-label">Items analyzed</div><div class="d-value" id="pctTotal">0</div></div>
+                        <div class="dash-card danger"><div class="d-label">Qty exceed</div><div class="d-value" id="pctQtyExceed">0</div></div>
+                        <div class="dash-card danger"><div class="d-label">Amt exceed</div><div class="d-value" id="pctAmtExceed">0</div></div>
+                        <div class="dash-card warning"><div class="d-label">Near limit</div><div class="d-value" id="pctNearCount">0</div></div>
+                        <div class="dash-card success"><div class="d-label">Safe</div><div class="d-value" id="pctSafeCount">0</div></div>
+                    </div>
+
+                    <div class="pct-filter-bar" id="pctFilterBar">
+                        <span class="filter-label">Filter</span>
+                        <button class="filter-btn active active-all" data-filter="all">All</button>
+                        <button class="filter-btn" data-filter="exceed">🚫 Exceed</button>
+                        <button class="filter-btn" data-filter="near">⚠️ Near</button>
+                        <button class="filter-btn" data-filter="ok">✅ OK</button>
+                        <button class="filter-btn" data-filter="mismatch">🔁 Mismatch (Exceed + Near)</button>
+                        <span class="filter-count" id="pctFilterCount">0 items</span>
+                        <button class="filter-clear" id="pctClearFilter">Clear filter</button>
+                    </div>
+
+                    <div class="wrap">
+                        <table id="pctTableDash">
+                            <thead><tr><th>SI</th><th>Description</th><th>Unit</th><th>BOQ Qty</th><th>Cumm Qty</th><th>Qty %</th><th>Qty Status</th><th>BOQ Amt</th><th>Cumm Amt</th><th>Amt %</th><th>Amt Status</th></tr></thead>
+                            <tbody id="pctTableBodyDash"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== DISCREPANCIES ===== -->
+            <section class="view" id="v-disc">
+                <div class="card" id="errorSummary">
+                    <div class="card-h">
+                        <h2>Issue summary</h2>
+                        <div class="btn-group">
+                            <button id="copySummaryBtn" class="btn">📋 Copy as table</button>
+                            <button id="copyEmailBtn" class="btn">✉️ Copy for email</button>
+                            <button id="downloadEmailBtn" class="btn">⬇ Download summary</button>
+                        </div>
+                    </div>
+                    <div class="wrap">
+                        <table>
+                            <thead><tr><th style="width:6%">Sr No</th><th style="width:24%">Description</th><th style="width:14%">Issue Type</th><th style="width:46%">Reason</th><th style="width:10%">Status</th></tr></thead>
+                            <tbody id="errorSummaryBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== REPORT ===== -->
+            <section class="view" id="v-report">
+                <div class="card" id="reportView">
+                    <div class="report-toolbar">
+                        <div class="rt-title">📄 Audit report preview</div>
+                        <button class="btn primary" id="printBtn">🖨 Print / Save PDF</button>
+                    </div>
+                    <div id="reportSheet"></div>
+                </div>
+            </section>
+
+            <!-- ===== SETTINGS ===== -->
+            <section class="view" id="v-settings">
+                <div class="card"><div class="card-b st-top"><span class="muted">Every rule and tolerance used by the app lives here. Nothing is fixed in the code. Changes are saved in this browser and applied immediately.</span>
+                    <div class="btn-group"><button class="btn" id="stExport">&#11015; Export</button><label class="btn">&#11014; Import<input type="file" id="stImport" accept=".json" hidden></label><button class="btn" id="stReset">&#8634; Reset to defaults</button></div></div></div>
+                <div id="stForm"></div>
+            </section>
+
+            <!-- ===== SEE AGREEMENT ===== -->
+            <section class="view" id="v-agreement">
+                <div class="card">
+                    <div class="card-h"><h2>Uploaded agreements</h2><span class="ag-status" id="agStatus2"></span></div>
+                    <div class="card-b">
+                        <div id="agList"></div>
+                        <div class="ag-viewer hidden" id="agViewer">
+                            <div class="ag-vh"><b id="agViewTitle"></b></div>
+                            <iframe id="agFrame" title="Agreement PDF"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== CONTRACT ANALYSIS ===== -->
+            <section class="view" id="v-ca-upload">
+                <div class="card">
+                    <div class="card-h"><h2>Contract analysis</h2><span class="muted">Text-based PDF only (not scanned)</span></div>
+                    <div class="card-b">
+                        <label class="ag-drop" id="caDrop"><b>Upload agreement PDF</b>
+                            <span class="muted" id="caFileName">Click or drop a file</span><input type="file" id="caInput" accept=".pdf" /></label>
+                        <div class="ca-row"><label class="muted"><input type="checkbox" id="caSave" /> Also save to Firebase</label>
+                            <button class="btn primary" id="caGo" disabled>Analyze agreement</button></div>
+                        <div class="ca-row"><span class="muted">Or choose a saved agreement:</span><select id="caSaved"></select>
+                            <button class="btn" id="caGoSaved" disabled>Analyze saved</button></div>
+                        <div class="muted" id="caMsg"></div>
+                    </div>
+                </div>
+
+
+                <div class="card" id="agreementCard">
+                    <div class="card-h"><h2>Contract agreement <span class="ag-ver" id="agCount">0</span></h2><span class="ag-status" id="agStatus">Firebase…</span></div>
+                    <div class="card-b">
+                        <label class="ag-drop" id="agDrop">
+                            <b>Upload agreement PDF</b>
+                            <span class="muted">Click or drop a file &middot; saved to Firestore (free plan) &middot; can be replaced later with &ldquo;Update PDF&rdquo;</span>
+                            <div class="ag-bar"><span id="agBar"></span></div>
+                            <input type="file" id="agInput" accept=".pdf" />
+                        </label>
+                        <div class="muted ag-hint" id="agHint"></div>
+                    </div>
+                </div>
+            </section>
+            <section class="view" id="v-ca-dash">
+                <div class="dashboard" id="caKpis"></div>
+                <div class="ca-grid">
+                    <div class="card"><div class="card-h"><h2>Clauses by category</h2></div><div class="card-b" id="caPie"></div></div>
+                    <div class="card"><div class="card-h"><h2>Mentions per topic</h2></div><div class="card-b" id="caBarM"></div></div>
+                </div>
+                <div class="card"><div class="card-h"><h2>Percentage terms</h2></div><div class="card-b" id="caBarP"></div></div>
+            </section>
+            <section class="view" id="v-ca-validate">
+                <div class="dashboard" id="cvKpis"></div>
+                <div class="card"><div class="card-h"><h2>RA bill vs Agreement terms</h2><span class="muted" id="cvNote"></span></div>
+                    <div class="wrap"><table><thead><tr><th>Check</th><th>Agreement says</th><th>RA bill shows</th><th>Result</th><th>Detail</th><th>Agreement clause</th></tr></thead><tbody id="cvBody"></tbody></table></div></div>
+                <div class="card"><div class="card-h"><h2>RA items vs Agreement item table</h2><span class="muted" id="cvItemNote"></span></div>
+                    <div class="wrap"><table><thead><tr><th>SI</th><th>Description</th><th>Issue</th><th>Agreement</th><th>RA bill</th></tr></thead><tbody id="cvItems"></tbody></table></div></div>
+            </section>
+            <section class="view" id="v-ca-explain">
+                <div class="card"><div class="card-h"><h2>Contract summary</h2><span class="muted">Auto-generated summary - verify important values against the original PDF</span></div><div class="card-b" id="caSummary"></div></div>
+                <div id="caExplain"></div>
+            </section>
+            <section class="view" id="v-ca-terms">
+                <div class="card"><div class="card-h"><h2>Terms found in agreement</h2><button class="btn" id="caCsv">&#11015; CSV</button></div>
+                    <div class="wrap"><table><thead><tr><th>Category</th><th>Term</th><th>Value</th><th>Mentions</th><th>Confidence</th><th>Source clause</th></tr></thead><tbody id="caTermsBody"></tbody></table></div>
+                    <div class="muted ag-hint">Terms are extracted automatically - always verify important values against the original PDF.</div></div>
+            </section>
+            <section class="view" id="v-ca-clauses">
+                <div class="card"><div class="toolbar"><div class="search"><span class="ico">&#128269;</span><input type="search" id="caQ" placeholder="Search clauses..." /></div>
+                    <select id="caCat"></select><span class="count" id="caCnt"></span></div>
+                    <div class="card-b" id="caClauses"></div></div>
+            </section>
+
+            <div class="app-footer">Built for project QS/audit teams &bull; RA bills are processed in your browser &bull; Agreements are stored in your own Firebase project only if you choose to save them &bull; Automated checks assist review and are not legal advice</div>
+        </div>
+    </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="settings.js"></script>
+<script src="pdf-parser.js"></script>
+<script src="app.js"></script>
+<script src="agreement.js"></script>
+<script src="contract-core.js"></script>
+<script src="contract.js"></script>
+<script src="validate.js"></script>
+<script src="settings-ui.js"></script>
+</body>
+</html>
