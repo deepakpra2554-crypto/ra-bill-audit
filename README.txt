@@ -1,6 +1,12 @@
 RA Bill Audit (+ Firebase agreement storage, free Spark plan)
 Run: run.bat (Windows) or run.sh -> http://127.0.0.1:8000
 
+PUBLIC DEPLOYMENT (Render)
+The included render.yaml can be used to deploy this app as a public Render web service.
+Render Free services may spin down while idle. When hosted, uploaded bill files are sent to
+the Render backend for processing; saved agreement PDFs and metadata use the configured
+Firestore project. Keep Firestore rules restricted to authorized users.
+
 Agreement PDFs are stored in Firestore (no Storage / Blaze plan needed).
 One-time setup:
 1. Paste your Firebase config (apiKey etc.) in firebase-config.js.

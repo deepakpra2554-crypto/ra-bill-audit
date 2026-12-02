@@ -7,7 +7,7 @@ are as accurate as possible.
 
 Run:   python server.py          (then open http://127.0.0.1:8000)
 Needs: pip install -r requirements.txt
-All processing is local - nothing is sent to any external server.
+In local use files are processed on this machine; public deployments process uploads on the configured server.
 """
 import io
 import os
